@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>قياس محيط الرسغ والكوع</title>
+  <meta name="description" content="نظام ذكي لقياس محيط الرسغ والكوع من صورتين باستخدام ArUco وMediaPipe" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+<!-- ═══ HEADER ══════════════════════════════════════════════════ -->
+<header>
+  <div class="logo-icon">💪</div>
+  <div>
+    <h1>قياس محيط الرسغ والكوع</h1>
+    <p>ArUco · MediaPipe Pose · Ramanujan Ellipse</p>
+  </div>
+  <span class="badge">🔬 دقة سريرية</span>
+</header>
+
+<main>
+
+  <!-- ═══ INSTRUCTIONS ════════════════════════════════════════ -->
+  <div class="card">
+    <div class="card-title"><span class="dot"></span> تعليمات الاستخدام</div>
+    <p style="font-size:.82rem;color:var(--muted);line-height:1.9">
+      ارفع <strong>صورتين للذراع</strong>: أمامية وجانبية. ضع كارت بنك (8.56 × 5.4 سم) <em>أو</em>
+      علامة ArUco بحجم <strong>5 سم</strong> ثابتة في الصورة كمرجع للمقياس.
+      سيكتشف النظام النقاط تلقائياً، وإذا فشل يمكنك ضبط الأسهم يدوياً بالسحب.
+    </p>
+    <div class="info-row">
+      <span class="info-chip">📐 ArUco 5×5 · 5 سم</span>
+      <span class="info-chip">🦾 MediaPipe Pose</span>
+      <span class="info-chip">📏 معادلة رامانوجان</span>
+      <span class="info-chip">🖱 سحب تفاعلي</span>
+    </div>
+  </div>
+
+  <!-- ═══ UPLOAD GRID ══════════════════════════════════════════ -->
+  <div class="card">
+    <div class="card-title"><span class="dot"></span> رفع الصور</div>
+    <div class="upload-grid" id="upload-grid">
+
+      <!-- FRONT -->
+      <div class="upload-panel" id="area-front">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">الصورة الأمامية</div>
+            <div class="panel-sub">الذراع ممدودة أمام الكاميرا — لقياس العرض</div>
+          </div>
+          <span class="panel-badge badge-front">أمامي</span>
+        </div>
+
+        <!-- Placeholder -->
+        <div class="drop-placeholder" id="holder-front">
+          <div class="icon">🖼</div>
+          <p>اسحب الصورة هنا أو اضغط للرفع</p>
+          <button class="btn-upload" id="btn-upload-front">اختر صورة ↑</button>
+        </div>
+        <input type="file" id="input-front" accept="image/*" hidden />
+
+        <!-- Canvas wrap -->
+        <div class="canvas-wrap" id="wrap-front">
+          <img id="img-front" alt="front" draggable="false" />
+          <canvas id="canvas-front"></canvas>
+          <button class="btn-reupload" id="btn-reupload-front">⟳ تغيير</button>
+          <div class="detect-badge wait" id="badge-front"></div>
+        </div>
+      </div>
+
+      <!-- SIDE -->
+      <div class="upload-panel" id="area-side">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title">الصورة الجانبية</div>
+            <div class="panel-sub">نفس الوضع لكن من الجنب — لقياس العمق</div>
+          </div>
+          <span class="panel-badge badge-side">جانبي</span>
+        </div>
+
+        <div class="drop-placeholder" id="holder-side">
+          <div class="icon">🖼</div>
+          <p>اسحب الصورة هنا أو اضغط للرفع</p>
+          <button class="btn-upload" id="btn-upload-side">اختر صورة ↑</button>
+        </div>
+        <input type="file" id="input-side" accept="image/*" hidden />
+
+        <div class="canvas-wrap" id="wrap-side">
+          <img id="img-side" alt="side" draggable="false" />
+          <canvas id="canvas-side"></canvas>
+          <button class="btn-reupload" id="btn-reupload-side">⟳ تغيير</button>
+          <div class="detect-badge wait" id="badge-side"></div>
+        </div>
+      </div>
+
+    </div><!-- /upload-grid -->
+
+    <!-- Legend -->
+    <div class="legend" style="margin-top:1rem">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-aruco)"></div> أصفر = ArUco (اسحب ليطابق حافة الكارت)</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-wrist)"></div> وردي = عرض الرسغ</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-elbow)"></div> أخضر = عرض الكوع</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--c-length)"></div> سماوي = طول الذراع</div>
+    </div>
+
+    <div class="manual-hint" id="manual-hint">
+      ⚠️ لم يُكتشف ArUco أو Pose في إحدى الصور — اضغط "وضع يدوي" واسحب الأسهم الملونة يدوياً لضبط المواضع الصحيحة ثم اضغط حساب.
+    </div>
+  </div>
+
+  <!-- ═══ ACTION BAR ═══════════════════════════════════════════ -->
+  <div class="card">
+    <div class="action-bar">
+      <button class="btn-primary" id="btn-auto">
+        🔍 كشف تلقائي
+      </button>
+      <button class="btn-manual" id="btn-manual">
+        ✋ وضع يدوي
+      </button>
+      <button class="btn-primary" id="btn-calculate" style="background:linear-gradient(135deg,var(--success),#059669)">
+        📐 احسب القياسات
+      </button>
+      <button class="btn-secondary" id="btn-reset">🔄 إعادة ضبط</button>
+    </div>
+    <div id="status-bar" style="margin-top:.75rem">
+      🟡 في انتظار رفع الصور...
+    </div>
+  </div>
+
+  <!-- ═══ RESULTS ══════════════════════════════════════════════ -->
+  <div class="card" id="results-section" style="display:none">
+    <div class="card-title"><span class="dot"></span> النتائج</div>
+
+    <!-- Main 3 metrics -->
+    <div class="results-grid" style="margin-bottom:1rem">
+      <div class="metric-card">
+        <div class="metric-icon">⌚</div>
+        <div class="metric-label">محيط الرسغ</div>
+        <div class="metric-value" id="val-wrist-circ">—</div>
+        <div class="metric-unit">سم</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon">💪</div>
+        <div class="metric-label">محيط الكوع</div>
+        <div class="metric-value" id="val-elbow-circ">—</div>
+        <div class="metric-unit">سم</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon">📏</div>
+        <div class="metric-label">طول الذراع</div>
+        <div class="metric-value" id="val-arm-length">—</div>
+        <div class="metric-unit">سم</div>
+      </div>
+    </div>
+
+    <!-- Detail measurements -->
+    <div style="border-top:1px solid var(--border);padding-top:1rem">
+      <div class="card-title" style="font-size:.8rem;color:var(--muted)">تفاصيل القياسات</div>
+      <div class="results-grid">
+        <div class="metric-card" style="padding:.75rem">
+          <div class="metric-label" style="font-size:.7rem">عرض الرسغ (أمامي)</div>
+          <div class="metric-value" style="font-size:1.3rem" id="val-wrist-w">—</div>
+          <div class="metric-unit">سم</div>
+        </div>
+        <div class="metric-card" style="padding:.75rem">
+          <div class="metric-label" style="font-size:.7rem">عمق الرسغ (جانبي)</div>
+          <div class="metric-value" style="font-size:1.3rem" id="val-wrist-d">—</div>
+          <div class="metric-unit">سم</div>
+        </div>
+        <div class="metric-card" style="padding:.75rem">
+          <div class="metric-label" style="font-size:.7rem">عرض الكوع (أمامي)</div>
+          <div class="metric-value" style="font-size:1.3rem" id="val-elbow-w">—</div>
+          <div class="metric-unit">سم</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Formula note -->
+    <p style="font-size:.72rem;color:var(--muted);margin-top:1rem;text-align:center">
+      📐 المحيط محسوب بمعادلة رامانوجان للقطع الناقص: C ≈ π(a+b)[1 + 3h/(10+√(4−3h))]
+      حيث a = نصف العرض، b = نصف العمق
+    </p>
+  </div>
+
+</main>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
